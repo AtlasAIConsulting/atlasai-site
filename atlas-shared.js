@@ -103,7 +103,13 @@
       { cx: 640, cy: 365, rx: 96, ry: 62, rot: -14, stroke: contourMinor },
     ];
 
-    const gContours = svgEl('g', { fill: 'none' });
+    const isEmpty = Boolean(opts && opts.empty);
+    const onlyActive = Boolean(opts && opts.onlyActiveNodes);
+    const activeSet = Array.isArray(opts && opts.activeAreas)
+      ? new Set(opts.activeAreas)
+      : (opts && opts.activeAreas instanceof Set ? opts.activeAreas : null);
+
+    const gContours = svgEl('g', { fill: 'none', ...(isEmpty ? { opacity: '0.48' } : {}) });
     contours.forEach(c => {
       gContours.appendChild(svgEl('ellipse', {
         cx: c.cx, cy: c.cy, rx: c.rx, ry: c.ry,
@@ -114,9 +120,14 @@
     });
     svg.appendChild(gContours);
 
+    if (isEmpty) {
+      return svg;
+    }
+
     // Dependency lines (dashed accent; verified = tighter dash, inferred = lighter wider dash)
     const gLinks = svgEl('g', { fill: 'none' });
     LINKS.forEach(link => {
+      if (onlyActive && activeSet && (!activeSet.has(link.from) || !activeSet.has(link.to))) return;
       const a = AREA_BY_ID[link.from];
       const b = AREA_BY_ID[link.to];
       if (!a || !b) return;
@@ -136,6 +147,7 @@
     const hideLabels = Boolean(opts && opts.hideLabels);
     const gNodes = svgEl('g', {});
     AREAS.forEach(area => {
+      if (onlyActive && activeSet && !activeSet.has(area.id)) return;
       gNodes.appendChild(svgEl('circle', {
         cx: area.x, cy: area.y, r: 9,
         fill: nodeHalo,
@@ -167,16 +179,25 @@
     if (!container) return null;
     const cfg = opts || {};
     const theme = cfg.theme === 'glass' ? 'glass' : 'paper';
+    const isEmpty = Boolean(cfg.empty);
     const wrap = document.createElement('div');
     wrap.className = 'atlas-map-wrap';
     wrap.dataset.theme = theme;
+    if (isEmpty) wrap.dataset.empty = 'true';
 
     const canvas = document.createElement('div');
     canvas.className = 'atlas-map-canvas';
     canvas.appendChild(buildEstateSvg(theme, cfg));
 
-    const pins = Array.isArray(cfg.pins) ? cfg.pins : [];
-    if (pins.length) {
+    const pins = isEmpty ? [] : (Array.isArray(cfg.pins) ? cfg.pins : []);
+    if (isEmpty) {
+      const emptyCap = document.createElement('div');
+      emptyCap.className = 'atlas-map-empty-caption';
+      const emptyText = document.createElement('p');
+      emptyText.textContent = cfg.emptyCaption || 'Your map fills in as tickets are worked — areas are marked verified or inferred.';
+      emptyCap.appendChild(emptyText);
+      canvas.appendChild(emptyCap);
+    } else if (pins.length) {
       const pinLayer = document.createElement('div');
       pinLayer.className = 'atlas-map-pins';
       pins.forEach(p => {
@@ -189,7 +210,7 @@
         btn.dataset.area = areaId;
         btn.dataset.state = p.state || 'active';
         btn.setAttribute('aria-pressed', p.active ? 'true' : 'false');
-        btn.setAttribute('aria-label', `${areaId}: ${p.count} ${p.count === 1 ? 'ticket' : 'tickets'}`);
+        btn.setAttribute('title', `${areaId}: ${p.count} ${p.count === 1 ? 'ticket' : 'tickets'}`);
         btn.style.left = `${(coord.x / VIEWBOX.w) * 100}%`;
         btn.style.top = `${(coord.y / VIEWBOX.h) * 100}%`;
 
@@ -215,7 +236,7 @@
 
     wrap.appendChild(canvas);
 
-    if (cfg.caption) {
+    if (!isEmpty && cfg.caption) {
       const cap = document.createElement('p');
       cap.className = 'atlas-map-caption';
       cap.textContent = cfg.caption;
@@ -229,23 +250,27 @@
   function renderStageTrack(container, opts) {
     if (!container) return null;
     const cfg = opts || {};
-    const stage = Math.max(1, Math.min(5, Number(cfg.stage) || 1));
+    const isMuted = Boolean(cfg.muted || Number(cfg.stage) === 0);
+    const stage = isMuted ? 0 : Math.max(1, Math.min(5, Number(cfg.stage) || 1));
     const size = cfg.size || 'md';
     const showLabels = cfg.showLabels !== false;
-    const allDone = Boolean(cfg.allDone || (stage === 5 && cfg.completed));
+    const allDone = !isMuted && Boolean(cfg.allDone || (stage === 5 && cfg.completed));
 
     const track = document.createElement('div');
     track.className = 'atlas-stage-track';
     track.dataset.size = size;
+    if (isMuted) track.dataset.muted = 'true';
     if (allDone) track.dataset.allDone = 'true';
     track.setAttribute('role', 'group');
-    track.setAttribute('aria-label', `Ticket stage ${stage} of 5: ${STAGES[stage - 1]}`);
+    track.setAttribute('aria-label', isMuted
+      ? 'Five ticket stages: Received, Understood, Being fixed, Needs you, Fixed'
+      : `Ticket stage ${stage} of 5: ${STAGES[stage - 1]}`);
 
     STAGES.forEach((name, idx) => {
       const stepNum = idx + 1;
       const seg = document.createElement('span');
       seg.className = 'atlas-stage-seg';
-      seg.dataset.state = stepNum < stage ? 'done' : (stepNum === stage ? 'current' : 'future');
+      seg.dataset.state = isMuted ? 'future' : (stepNum < stage ? 'done' : (stepNum === stage ? 'current' : 'future'));
 
       const bar = document.createElement('span');
       bar.className = 'atlas-stage-bar';

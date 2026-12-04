@@ -169,8 +169,21 @@ html.sp {
 }
 
 .atlas-pin[data-state="needs_you"] .atlas-pin-dot {
+  background: #f0b429;
+  box-shadow: 0 0 10px rgba(240, 180, 41, .75);
+}
+
+.atlas-pin[data-state="in_progress"] .atlas-pin-dot {
   background: #E2622F;
-  box-shadow: 0 0 10px rgba(226, 98, 47, .8);
+  box-shadow: 0 0 10px rgba(226, 98, 47, .75);
+}
+
+.atlas-pin[data-state="understood"] .atlas-pin-dot {
+  background: #6b8cff;
+}
+
+.atlas-pin[data-state="received"] .atlas-pin-dot {
+  background: #94a3b8;
 }
 
 .atlas-pin[data-state="done"] .atlas-pin-dot {
@@ -217,8 +230,27 @@ html.sp {
   font-size: 11px;
   letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--atlas-muted, #5E5F63);
+  color: var(--sp-t2, var(--atlas-muted, #5E5F63));
   margin: 0;
+}
+
+.atlas-map-empty-caption {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.atlas-map-empty-caption p {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--atlas-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--sp-t2, var(--atlas-muted, #8A8D94));
 }
 
 @keyframes atlas-pin-pulse {
@@ -278,6 +310,16 @@ html.sp {
 .atlas-stage-track[data-all-done="true"] .atlas-stage-seg .atlas-stage-bar {
   background: #3fae6a;
   box-shadow: none;
+}
+
+.atlas-stage-track[data-muted="true"] .atlas-stage-bar {
+  background: var(--sp-track, rgba(255, 255, 255, .12));
+  box-shadow: none;
+}
+
+.atlas-stage-track[data-muted="true"] .atlas-stage-label {
+  color: var(--sp-t2, var(--atlas-muted, #8A8D94));
+  white-space: nowrap;
 }
 
 .atlas-stage-label {
