@@ -329,6 +329,19 @@
   function initBridge(opts) {
     const cfg = opts || {};
     const mode = cfg.mode || 'main';
+    let navTimer = 0;
+
+    function clearBridgeOverlays() {
+      if (navTimer) {
+        global.clearTimeout(navTimer);
+        navTimer = 0;
+      }
+      document.querySelectorAll('.atlas-bridge-overlay').forEach(node => node.remove());
+      document.querySelectorAll('a.atlas-portal-bridge.is-pressing').forEach(a => a.classList.remove('is-pressing'));
+    }
+
+    global.addEventListener('pageshow', clearBridgeOverlays);
+    global.addEventListener('pagehide', clearBridgeOverlays);
 
     if (mode === 'main') {
       document.addEventListener('click', ev => {
@@ -338,6 +351,7 @@
         if (prefersReducedMotion()) return;
 
         ev.preventDefault();
+        clearBridgeOverlays();
         const href = link.href;
         const rect = link.getBoundingClientRect();
         const cx = Math.round(rect.left + rect.width / 2);
@@ -363,7 +377,8 @@
           overlay.classList.add('is-expanded');
         });
 
-        global.setTimeout(() => {
+        navTimer = global.setTimeout(() => {
+          navTimer = 0;
           global.location.href = href;
         }, 520);
       });
