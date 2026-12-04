@@ -1,465 +1,213 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-surface="paper">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Atlas AI Consulting · the whole of Workday, run properly</title>
-<meta name="description" content="A full scope Workday consulting practice. Senior consultants, every functional area watched, and an audit line behind every change. Powered by Alpaca Tools.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23F3F4F1'/><path d='M16 4 28 11 16 18 4 11z' fill='%2316191A'/><path d='M4 13 16 20v11L4 24z' fill='%2316191A'/><path d='M28 13 16 20v11l12-7z' fill='%2316191A' opacity='.72'/><circle cx='6.5' cy='7' r='3' fill='%23B8431E'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Source+Sans+3:wght@400;600&display=swap">
-<link rel="stylesheet" href="scrollcraft.css">
-<style>
-  /* ── a light ground, which inverts four things at once ──────────────────────────────────────
-     The engine's depth tokens are tuned for a near-black canvas: its inset edge highlight reads
-     as dirt along the top lip of a card on paper, and its shadow alphas are far too heavy. Both
-     are corrected here once, rather than worked around per component. */
-  :root {
-    --sc-canvas:     #F3F4F1;
-    --sc-surface:    #FFFFFF;
-    --sc-ink:        #16191A;
-    --sc-ink-soft:   #5B6360;
-    --sc-accent:     #B8431E;
-    --sc-accent-ink: #FFFFFF;
-
-    --sc-font-display: "Newsreader", Georgia, "Times New Roman", serif;
-    --sc-font-text:    "Source Sans 3", system-ui, -apple-system, sans-serif;
-    --sc-font-mono:    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-    --sc-edge:         rgba(255, 255, 255, .9);
-    --sc-shadow-color: 26 30 28;
-    --sc-e1: 0 1px 2px rgba(26, 30, 28, .06);
-    --sc-e2: 0 2px 8px rgba(26, 30, 28, .07);
-    --sc-e3: 0 10px 30px rgba(26, 30, 28, .09);
-
-    /* Semantic, and separate from the accent. On this page they are the only other colours. */
-    --ok:    #1F7A5C;
-    --watch: #A0620A;
-    --issue: #A32C1D;
-    --rule:      rgba(22, 25, 26, .14);
-    --rule-soft: rgba(22, 25, 26, .08);
-    --paper-2:   #FFFFFF;
-  }
-
-  body { background: var(--sc-canvas); color: var(--sc-ink); font-family: var(--sc-font-text); }
-
-  /* The whole site is one window onto a single chart. It sits behind everything and is never
-     interactive; the content rides above it. */
-  #sheet { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-  main, .masthead, .ledger, .sheet-margin { position: relative; z-index: 1; }
-
-  /* Marginalia. A printed sheet says what its marks mean, and this is the single fastest way a
-     reader decides the page was made by people who measure things. */
-  .sheet-margin {
-    position: fixed; z-index: 2; pointer-events: none;
-    font-family: var(--sc-font-mono); font-size: 9px; line-height: 1.55; color: var(--sc-ink-soft);
-  }
-  .sheet-legend { right: var(--sc-4); bottom: var(--sc-4); display: grid; gap: 1px;
-                  padding: var(--sc-3); border: 1px solid rgba(22,25,26,.22);
-                  background: rgba(243,244,241,.82); }
-  .sheet-legend b { color: var(--sc-ink); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
-  .sheet-legend i { display: inline-block; width: 16px; margin-right: .5em; vertical-align: 1px; }
-  .lg-tri { border-left: 4px solid transparent; border-right: 4px solid transparent;
-            border-bottom: 7px solid rgba(22,25,26,.55); width: 0 !important; margin-right: 1em !important; }
-  .lg-solid { border-top: 1px solid rgba(22,25,26,.55); }
-  .lg-dash { border-top: 1px dashed rgba(22,25,26,.55); }
-
-  .sheet-scale { left: var(--sc-4); bottom: var(--sc-4); display: grid; gap: .35em; justify-items: start; }
-  .sheet-scale .bar { display: flex; width: 120px; height: 6px; border: 1px solid rgba(22,25,26,.5); }
-  .sheet-scale .bar span { flex: 1; }
-  .sheet-scale .bar span:nth-child(odd) { background: rgba(22,25,26,.6); }
-  .sheet-scale .ticks { display: flex; justify-content: space-between; width: 124px; }
-  .sheet-north { display: flex; align-items: center; gap: .4em; margin-top: .3em; }
-  .sheet-north em { width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent;
-                    border-bottom: 11px solid rgba(22,25,26,.62); }
-  .sheet-north span { font-family: var(--sc-font-display); font-size: 11px; color: var(--sc-ink); }
-  @media (max-width: 1320px) { .sheet-margin { display: none; } }
-  ::selection { background: color-mix(in oklab, var(--sc-accent) 22%, transparent); }
-
-  /* ── the ledger: the page's own audit trail, kept in the margin ─────────────────────────── */
-  .ledger {
-    position: fixed; z-index: 20; left: var(--sc-4); top: 50%; transform: translateY(-50%);
-    width: 15rem; padding: var(--sc-3); pointer-events: none;
-    border-left: 2px solid var(--sc-ink);
-    font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); line-height: 1.5;
-    opacity: 0; transition: opacity var(--sc-d-base, .2s) ease;
-  }
-  .ledger.is-live { opacity: 1; }
-  .ledger ol { max-height: 52vh; overflow: hidden; }
-  .ledger__h { display: block; margin-bottom: var(--sc-2); letter-spacing: var(--sc-track-wide); text-transform: uppercase; color: var(--sc-ink); font-weight: 500; }
-  .ledger ol { margin: 0; padding: 0; list-style: none; display: grid; gap: .3em; }
-  .ledger li { display: grid; grid-template-columns: .9rem minmax(0, 1fr); gap: .4em; color: var(--sc-ink-soft); }
-  .ledger .lg-mk { color: var(--sc-accent); }
-  .ledger li.is-closed .lg-mk { color: var(--ok); }
-  .ledger li.is-open .lg-mk { color: var(--watch); font-weight: 500; }
-  .ledger.is-signed .ledger__stat { color: var(--ok); }
-  .ledger .lg-st { grid-column: 2; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
-  .ledger li.is-closed .lg-tx { text-decoration: line-through; text-decoration-color: var(--rule); }
-  .ledger__stat { display: block; margin-top: var(--sc-3); padding-top: var(--sc-2); border-top: 1px solid var(--rule); color: var(--sc-ink); }
-  @media (max-width: 1320px) {
-    /* The trail is marginalia or it is nothing. Collapsed into a bottom strip it read as an error
-       bar or a cookie banner: a run of half sentences with no room to be a record. Without a
-       margin to live in, it does not appear. */
-    .ledger { display: none; }
-  }
-
-  /* ── the nameplate ────────────────────────────────────────────────────────────────────────
-     Every other small element on this page speaks in one voice: mono, uppercase, tracked, soft —
-     the station labels, the margin notes, the survey stamp. The company name was set in that same
-     recipe, so typographically it WAS an annotation and it read like one. It now takes the display
-     serif the page reserves for headlines, at a size no caption uses, on a paper plate so the
-     contour lines never run behind the letters. */
-  .masthead {
-    position: fixed; z-index: 20; inset: 0 0 auto 0;
-    display: flex; align-items: center; gap: .9rem;
-    padding: .8rem var(--sc-gutter) 1.7rem;
-    background: linear-gradient(180deg, var(--sc-canvas) 0 60%, rgba(243, 244, 241, 0) 100%);
-  }
-  .nameplate { display: flex; flex-direction: column; gap: .32rem; min-width: 0; }
-  .nameplate .nm {
-    font-family: var(--sc-font-display); font-weight: 600;
-    font-size: clamp(1.3rem, 1.05rem + 1.1vw, 1.95rem); line-height: 1;
-    letter-spacing: -.015em; color: var(--sc-ink); white-space: nowrap;
-  }
-  /* The qualifier stays in the annotation voice on purpose — that contrast is what makes the
-     name above it read as the name. The accent tick is the only colour in the lockup. */
-  .nameplate .qual {
-    display: flex; align-items: center; gap: .5rem;
-    font-family: var(--sc-font-mono); font-size: .62rem; line-height: 1;
-    letter-spacing: .17em; text-transform: uppercase; color: var(--sc-ink-soft);
-  }
-  .nameplate .qual::before { content: ""; flex: 0 0 auto; width: 1.2rem; height: 2px; background: var(--sc-accent); }
-
-  /* The mark, redrawn in the page's own palette rather than embedded as artwork: navy becomes
-     ink, the ribbon takes the teal already carrying inbound data on the diagram, and the node is
-     the accent. It stays sharp at any size and costs nothing to load. */
-  .mark { height: 46px; width: auto; flex: 0 0 auto; }
-  .mark .mark-solid { fill: var(--sc-ink); }
-  .mark .mark-flow { stroke: #0E7490; stroke-width: 3.4; }
-  .mark .mark-node { fill: var(--sc-accent); }
-  .mark--lg { height: 72px; margin-bottom: var(--sc-3); }
-  .masthead a {
-    margin-left: auto; align-self: center; white-space: nowrap;
-    font-family: var(--sc-font-mono); font-size: var(--sc-t-xs);
-    letter-spacing: var(--sc-track-wide); text-transform: uppercase;
-    color: var(--sc-accent); text-decoration: none; border-bottom: 1px solid currentColor;
-  }
-  /* Below this the lockup and the call to action cannot both fit on one line. The name wins —
-     the colophon still carries the same invitation and the same address. */
-  @media (max-width: 640px) {
-    .masthead a { display: none; }
-    .mark { height: 34px; }
-  }
-
-  /* ── chapters: hard cuts between grounds, never an interpolation ────────────────────────── */
-  .chapter { padding: var(--sc-section) 0; }
-  .chapter--paper { background: transparent; }
-  .chapter--white { background: rgba(255,255,255,.72); border-block: 1px solid var(--rule-soft); }
-  .sheet { width: 100%; max-width: 74rem; margin-inline: auto; padding-inline: var(--sc-gutter); }
-
-  .eyebrow {
-    font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); letter-spacing: var(--sc-track-wide);
-    text-transform: uppercase; color: var(--sc-ink-soft); margin: 0 0 var(--sc-4);
-  }
-  .eyebrow b { color: var(--sc-accent); font-weight: 500; }
-
-  h1, h2, h3 { font-family: var(--sc-font-display); font-weight: 500; letter-spacing: var(--sc-track-snug); }
-  .title {
-    font-size: var(--sc-t-3xl); line-height: var(--sc-leading-tight);
-    max-width: 17ch; margin: 0 0 var(--sc-5); text-wrap: balance;
-  }
-  .lede { max-width: 46ch; margin: 0; font-size: var(--sc-t-lg); line-height: 1.5; color: var(--sc-ink-soft); }
-  .lede b { color: var(--sc-ink); font-weight: 600; }
-  h2.ch { font-size: var(--sc-t-2xl); line-height: var(--sc-leading-tight); max-width: 16ch; margin: 0 0 var(--sc-4); }
-  h3 { font-size: var(--sc-t-lg); margin: 0 0 var(--sc-2); }
-  p.body { max-width: var(--sc-measure); margin: 0 0 var(--sc-4); font-size: var(--sc-t-base); line-height: var(--sc-leading-body); }
-  p.body b { font-weight: 600; }
-
-  .spread { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--sc-7); align-items: start; }
-  .spread--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-
-  /* ── chapter I: the risks, set as a hanging list ────────────────────────────────────────── */
-  .risks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
-  .risks li { padding: var(--sc-4) 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: var(--sc-3); align-items: baseline; }
-  .risks .mk { font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); color: var(--sc-accent); }
-  .risks strong { display: block; font-family: var(--sc-font-display); font-size: var(--sc-t-lg); font-weight: 500; margin-bottom: .25em; }
-  .risks span.g { color: var(--sc-ink-soft); font-size: var(--sc-t-sm); line-height: 1.55; }
-
-  /* ── chapter II: figures set as a printed table ─────────────────────────────────────────── */
-  .figures { display: grid; gap: var(--sc-5); margin: 0; border-top: 1px solid var(--rule); padding-top: var(--sc-5); }
-  .figures .n { display: block; font-family: var(--sc-font-display); font-size: var(--sc-t-3xl); line-height: 1; font-variant-numeric: tabular-nums; }
-  .figures .k { display: block; margin-top: var(--sc-2); color: var(--sc-ink-soft); font-size: var(--sc-t-sm); line-height: 1.5; max-width: 30ch; }
-  .practice { margin: var(--sc-5) 0 0; padding: 0; list-style: none; columns: 2; column-gap: var(--sc-6); }
-  .practice li { break-inside: avoid; padding: .45em 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--sc-t-sm); }
-  .practice li b { font-weight: 600; }
-
-  /* ── chapter III: the estate, running ───────────────────────────────────────────────────── */
-  .estate-stage { display: grid; align-content: center; gap: var(--sc-4); width: 100%; min-height: 88vh;
-                  max-width: 74rem; margin-inline: auto; padding: calc(var(--sc-7) + 1rem) var(--sc-gutter) var(--sc-6); }
-  .estate-head { display: grid; gap: var(--sc-2); }
-  .estate-clock { margin: 0; font-family: var(--sc-font-mono); font-size: var(--sc-t-xs);
-                  letter-spacing: var(--sc-track-wide); text-transform: uppercase; color: var(--sc-ink-soft); }
-  .estate-clock b { color: var(--sc-accent); font-weight: 500; }
-
-  .estate { position: relative; width: 100%; height: min(58vh, 32rem); }
-  #estateCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-  .estate-foot { display: flex; flex-wrap: wrap; gap: var(--sc-4); padding-top: var(--sc-3);
-                 border-top: 1px solid var(--rule); font-family: var(--sc-font-mono);
-                 font-size: var(--sc-t-xs); color: var(--sc-ink-soft); }
-  .estate-foot b { color: var(--sc-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
-  #estateNote { margin-left: auto; padding-right: 14rem; }
-  @media (max-width: 1320px) { #estateNote { padding-right: 0; } }
-
-  /* ── chapter IV: media in its own column, with a caption. Never under the type. ─────────── */
-  /* Chapter IV is the one dark chapter. A hard ground cut is what a chaptered page does, and it
-     lets the site be paper for an executive while one section is a lit screen. */
-  .chapter--map { background: var(--paper-2); border-block: 1px solid var(--rule-soft); }
-  /* The scene and the readouts are grid ROWS, not a canvas with copy floated over it. Absolute
-     positioning let the copy drift up into the fans at every viewport height, which smothered
-     exactly the thing worth looking at. */
-  /* The copy needs its own ground. A pseudo-element at z-index -1 renders BEHIND the canvas,
-     because the canvas is positioned in the same stacking context: the scrim has to be a real
-     background on a layer above it. */
-  .chapter--map .sheet { position: relative; z-index: 1; }
-  .map-copy { position: relative; max-width: 64rem; }
-  .map-copy .spread-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sc-7); align-items: start; }
-  @media (max-width: 900px) { .map-copy .spread-2 { grid-template-columns: minmax(0, 1fr); gap: var(--sc-5); } }
-  /* The trail is read over the map too, so it gets the same treatment. */
-  .ledger { background: linear-gradient(90deg, rgba(243,244,241,.94) 0%, rgba(243,244,241,.80) 100%); }
-  .map-note { margin: var(--sc-4) 0 0; max-width: 60ch; font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); color: var(--sc-ink-soft); }
-  .evidence { margin: var(--sc-5) 0 0; padding: 0; list-style: none; }
-  .evidence li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--sc-3); padding: .55em 0; border-top: 1px solid var(--rule-soft); font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); color: var(--sc-ink-soft); }
-  .evidence b { color: var(--sc-ink); font-weight: 500; }
-
-  /* ── the colophon: the CTA is a line of running text, not a button island ───────────────── */
-  .survey-stamp {
-    display: inline-block; margin-top: var(--sc-5); padding: .5em .9em;
-    border: 1px solid var(--sc-accent); color: var(--sc-accent);
-    font-family: var(--sc-font-mono); font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase;
-    transform: rotate(-3deg) scale(1.04); opacity: 0;
-    transition: opacity .4s ease, transform .4s cubic-bezier(.22,.61,.36,1);
-  }
-  .survey-stamp.is-on { opacity: 1; transform: rotate(-3deg) scale(1); }
-  @media (prefers-reduced-motion: reduce) { .survey-stamp { transition: none; } }
-  .colophon { border-top: 2px solid var(--sc-ink); padding-top: var(--sc-5); padding-bottom: var(--sc-6); }
-  .colophon p.say { max-width: 34ch; margin: 0 0 var(--sc-5); font-family: var(--sc-font-display); font-size: var(--sc-t-xl); line-height: var(--sc-leading-tight); }
-  .colophon a { color: var(--sc-accent); text-decoration: none; border-bottom: 1px solid currentColor; }
-  .colophon a:focus-visible, .masthead a:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 3px; }
-  .powered { color: var(--sc-accent); letter-spacing: .04em; }
-  .imprint .nm { display: inline-block; margin-bottom: .18rem; font-family: var(--sc-font-display); font-size: 1.35rem; font-weight: 600; letter-spacing: -.015em; line-height: 1; color: var(--sc-ink); }
-  .imprint { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--sc-4); margin-top: var(--sc-6); padding-top: var(--sc-4); border-top: 1px solid var(--rule); font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); line-height: 1.6; color: var(--sc-ink-soft); }
-
-  /* The CONTENT is offset to leave the margin the ledger lives in, the way a printed page with
-     marginalia does. This must come AFTER the rules it overrides: an equal-specificity media
-     query earlier in the stylesheet loses to a later `padding` shorthand, which is why the
-     ledger kept printing over the page. */
-  @media (min-width: 1321px) {
-    .sheet, .estate-stage { padding-left: calc(var(--sc-gutter) + 15rem); }
-  }
-
-  @media (max-width: 900px) {
-    .spread, .spread--flip { grid-template-columns: minmax(0, 1fr); gap: var(--sc-5); }
-    .practice { columns: 1; }
-    .estate { height: min(62vh, 26rem); }
-    .nd { padding: .35em .5em; }
-    .nd b { font-size: 11px; }
-    .nd i { display: none; }
-    .nd.is-hub b { font-size: 12px; }
-    .title { font-size: var(--sc-t-2xl); }
-    h2.ch { font-size: var(--sc-t-xl); }
-    .map-copy { padding-right: 0; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Atlas AI Consulting · Workday application management</title>
+  <meta name="description" content="Workday application management (AMS) by senior consultants. Connected access or UI-only, every ticket builds a living map of your Workday estate, fixed in Sandbox and approved before Production.">
+  <meta property="og:title" content="Atlas AI Consulting · Workday application management">
+  <meta property="og:description" content="Workday support that learns your tenant, and remembers it. Fixed in Sandbox, evidenced, and approved before Production.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://atlasaiconsultingllc.com/">
+  <meta property="og:image" content="https://atlasaiconsultingllc.com/brand/logo.png">
+  <link rel="icon" href="brand/logo-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+  <link rel="stylesheet" href="atlas-shared.css">
+  <link rel="stylesheet" href="main.css">
 </head>
 <body>
+  <div class="atlas-header-wrap">
+    <header class="atlas-container atlas-header">
+      <a class="atlas-brand" href="#top">
+        <img class="atlas-brand-mark" src="brand/logo-mark.svg" alt="" width="34" height="16">
+        <span class="atlas-brand-name">Atlas AI Consulting</span>
+      </a>
 
-<span data-sc-progress></span>
+      <nav class="atlas-nav" aria-label="Primary">
+        <a href="#ams">Application management</a>
+        <a href="#stages">How a ticket moves</a>
+        <a href="#work">Working with us</a>
+        <a href="#tooling">Our tooling</a>
+      </nav>
 
-<canvas id="sheet" aria-hidden="true"></canvas>
-
-<div class="sheet-margin sheet-legend" id="sheetLegend" aria-hidden="true"></div>
-<div class="sheet-margin sheet-scale" aria-hidden="true">
-  <div class="bar"><span></span><span></span><span></span><span></span><span></span></div>
-  <div class="ticks"><span>0</span><span>500</span><span>1,000</span></div>
-  <div class="sheet-north"><em></em><span>N</span></div>
-</div>
-
-<div class="masthead">
-  <svg class="mark" viewBox="0 0 124 56" role="img" aria-label="Atlas AI Consulting">
-    <g class="mark-solid">
-      <path d="M4 17 25 7l21 10-21 10z"/><path d="M4 24 25 34l21-10v5L25 39 4 29z"/>
-      <path d="M4 33 25 43l21-10v5L25 48 4 38z"/>
-    </g>
-    <g class="mark-flow" fill="none" stroke-linecap="round">
-      <path d="M48 32c9 0 11-8 20-10s10 3 16 1"/>
-      <path d="M48 38c10 0 12-7 21-9s10 4 15 2"/>
-    </g>
-    <circle class="mark-node" cx="70" cy="29" r="4.6"/>
-    <g class="mark-solid">
-      <path d="M100 3 121 13l-21 10-21-10z"/><path d="M79 16 100 26v22L79 38z"/>
-      <path d="M121 16 100 26v22l21-10z" opacity=".82"/>
-    </g>
-  </svg>
-  <span class="nameplate">
-    <span class="nm">Atlas AI Consulting</span>
-    <span class="qual">Workday practice</span>
-  </span>
-  <a href="#engage">Book a working session</a>
-</div>
-
-<aside class="ledger" id="ledger" aria-label="Audit trail of this page">
-  <span class="ledger__h">Audit trail</span>
-  <ol id="ledgerRows"></ol>
-  <span class="ledger__stat" id="ledgerStat">nothing recorded yet</span>
-</aside>
-
-<main id="top">
-
-  <!-- TITLE PAGE · flow. Type on paper, no media above the fold: the grammar requires it, and it
-       is also the right first impression for a reader being briefed rather than sold to. -->
-  <section class="chapter chapter--paper" data-sc-act="flow" data-ch="" data-title="Atlas AI Consulting">
-    <div class="sheet" data-sc-in data-sc-stagger="90">
-      <p class="eyebrow">Workday consulting practice</p>
-      <h1 class="title">The whole of Workday, run by people who have done it before.</h1>
-      <p class="lede">Atlas AI Consulting is a <b>full scope Workday practice</b>. Core HCM, Payroll, Benefits, Absence, Time, Recruiting and Compensation, delivered by senior consultants using tooling we built ourselves. On time, to budget, and with an audit line behind every change.</p>
-    </div>
-  </section>
-
-  <!-- I · reveal at the chapter boundary -->
-  <section class="chapter chapter--white" data-sc-act="flow" data-ch="I" data-title="What actually goes wrong">
-    <div class="sheet">
-      <div class="spread">
-        <div data-sc-in data-sc-stagger="70">
-          <p class="eyebrow"><b>Chapter I</b></p>
-          <h2 class="ch">Nobody escalates a Workday problem until it has reached a person.</h2>
-          <p class="body">By the time a functional area is on your agenda, an employee has usually felt it first. That is not a tooling failure. It is what happens when nothing is watching between releases.</p>
-        </div>
-        <ul class="risks" data-sc-reveal="up" data-sc-reveal-at="0.04 0.42">
-          <li><span class="mk">01</span><span><strong>Payroll is right until the one period it is not.</strong><span class="g">A configuration change three weeks earlier lands on a single pay group, and the first report of it is a person who was paid wrong.</span></span></li>
-          <li><span class="mk">02</span><span><strong>Open enrolment slips on a file nobody owned.</strong><span class="g">A carrier changes a format, the integration keeps reporting success, and the elections quietly stop arriving.</span></span></li>
-          <li><span class="mk">03</span><span><strong>An auditor asks who approved something in March.</strong><span class="g">The answer exists somewhere between a ticket, a chat thread, and somebody's memory of a call.</span></span></li>
-          <li><span class="mk">04</span><span><strong>A release lands on a Saturday.</strong><span class="g">Two functional areas are affected. You find out which on Monday, from the people using them.</span></span></li>
-        </ul>
+      <div class="atlas-header-actions">
+        <a class="atlas-portal-pill atlas-portal-bridge" href="https://support.atlasaiconsultingllc.com/?from=atlas">
+          <span class="atlas-pill-orb" aria-hidden="true"></span>
+          <span>Client portal</span>
+          <span class="atlas-live-dot" aria-hidden="true"></span>
+        </a>
+        <button type="button" class="atlas-menu-btn" id="atlas-menu-btn" aria-label="Toggle navigation" aria-expanded="false" aria-controls="atlas-mobile-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
       </div>
-    </div>
-  </section>
+    </header>
+    <nav class="atlas-container atlas-mobile-nav" id="atlas-mobile-nav" aria-label="Mobile navigation">
+      <a href="#ams">Application management</a>
+      <a href="#stages">How a ticket moves</a>
+      <a href="#work">Working with us</a>
+      <a href="#tooling">Our tooling</a>
+    </nav>
+    <div class="atlas-container atlas-scroll-track" id="atlas-scroll-track" aria-hidden="true"></div>
+  </div>
 
-  <!-- II · flow + count -->
-  <section class="chapter chapter--paper" data-sc-act="flow" data-ch="II" data-title="Who does the work">
-    <div class="sheet">
-      <div class="spread spread--flip">
-        <div data-sc-in data-sc-stagger="70">
-          <p class="eyebrow"><b>Chapter II</b></p>
-          <h2 class="ch">Senior consultants, carrying instruments most practices do not have.</h2>
-          <p class="body">Every engagement is staffed by consultants who have run these areas in production, not by a pyramid of juniors learning on your tenant. What is different is what they carry: a toolkit built over years of this work, which does the checking a person should not be doing by hand.</p>
-          <p class="body">That is where the AI sits. Not writing your configuration, and not making decisions. It reads what is already in the tenant, drafts what a consultant would otherwise assemble by hand, and flags what does not reconcile. <b>A consultant still signs it.</b></p>
-          <ul class="practice">
-            <li><b>Core HCM</b> and organisation design</li>
-            <li><b>Payroll</b> and its downstream files</li>
-            <li><b>Benefits</b> and annual enrolment</li>
-            <li><b>Absence</b> and leave</li>
-            <li><b>Time Tracking</b> and scheduling</li>
-            <li><b>Recruiting</b> and onboarding</li>
-            <li><b>Compensation</b> and merit cycles</li>
-            <li><b>Reporting</b>, dashboards and prompts</li>
-            <li><b>Integrations</b>, inbound and outbound</li>
-            <li><b>Security</b> and domain review</li>
-            <li><b>Release readiness</b>, twice a year</li>
-          </ul>
-        </div>
-        <div class="figures">
-          <div><span class="n" data-sc-count="0 228" data-sc-count-at="0.1 0.55">0</span><span class="k">purpose built tools in the practice toolkit, from release regression to benefit conversions</span></div>
-          <div><span class="n" data-sc-count="0 11555" data-sc-count-at="0.14 0.6">0</span><span class="k">automated checks that pass before any of it is used on a client tenant</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- III · THE PEAK · pin. The estate, running. Named areas, real Workday flows between them,
-       and traffic that never stops moving. Scroll drives the release cycle over the top of it. -->
-  <section class="chapter chapter--white" data-sc-act="flow" data-ch="III" data-title="The estate, running">
-    <div>
-      <div class="estate-stage">
-        <div class="estate-head">
-          <p class="eyebrow" style="margin:0"><b>Chapter III</b> · one tenant, and everything that crosses its edge</p>
-          <h2 class="ch" style="margin:0">Your estate does not sit still, so neither does the watching.</h2>
-          <p class="estate-clock"><span id="boardPhase">monitoring</span> · <b id="boardClock">week 0</b></p>
-        </div>
-
-        <div class="estate" id="estate">
-          <canvas id="estateCanvas" aria-hidden="true"></canvas>
-        </div>
-
-        <div class="estate-foot">
-          <span>systems watched <b id="statAreas">0</b></span>
-          <span>checks this cycle <b id="statChecks">0</b></span>
-          <span>caught before anyone reported it <b id="statCaught">0</b></span>
-          <span id="estateNote">representative cycle</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- IV · the chapter is the map. The plate was a narrow column with a graph squeezed into it;
-       full bleed, the same drawing has room to be one. -->
-  <section class="chapter chapter--map" data-sc-act="flow" data-ch="IV" data-title="How we know">
-    <div class="sheet">
-      <div class="map-copy" data-sc-in data-sc-stagger="70">
-        <p class="eyebrow"><b>Chapter IV</b> · the estate, one level down</p>
-        <div class="spread-2">
-          <div>
-            <h2 class="ch">Every object, and everything that depends on it.</h2>
-            <p class="body">A read only harvest builds a picture of how your tenant is actually wired: which integrations feed which reports, which domains govern which processes, and what a change to any one of them would touch. It is why an amber on the board can name a cause rather than a symptom.</p>
-          </div>
-          <div>
-        <ul class="evidence">
-          <li><b>Harvest</b><span>read only. Nothing is written to your tenant to build the picture.</span></li>
-          <li><b>Evidence</b><span>every dependency is marked verified or inferred, and says which.</span></li>
-          <li><b>Change</b><span>simulated first. Nothing reaches production unsimulated.</span></li>
-          <li><b>Record</b><span>who, what, when, and the check that passed, kept as it happens.</span></li>
-        </ul>
+  <main id="top">
+    <!-- Sheet 1: Hero -->
+    <section class="atlas-sheet atlas-sheet--hero" data-sheet-num="1" aria-labelledby="hero-h">
+      <div class="atlas-container atlas-hero-grid">
+        <div>
+          <p class="atlas-mono-label atlas-eyebrow">Workday application management · Sheet 1 of 5</p>
+          <h1 class="atlas-h1" id="hero-h">Workday support that learns your tenant, and remembers it.</h1>
+          <p class="atlas-lede">Connected access or UI-only, every ticket we work adds to a living map of your Workday estate. Senior consultants fix in Sandbox, show you the evidence, and wait for your sign-off before anything reaches Production.</p>
+          <div class="atlas-ctas">
+            <a class="atlas-btn-primary" href="#work">Work with us</a>
+            <a class="atlas-btn-secondary atlas-portal-bridge" href="https://support.atlasaiconsultingllc.com/?from=atlas">Open a ticket →</a>
           </div>
         </div>
-        <p class="map-note">Representative estate. A client's map is client data and stays in their tenant.</p>
+        <div class="atlas-hero-visual">
+          <div id="atlas-hero-map"></div>
+          <div class="atlas-lens-anchor" id="atlas-hero-lens"></div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- COLOPHON · the CTA is a line of running text, not a button island -->
-  <section class="chapter chapter--white" data-sc-act="flow" id="engage" data-ch="" data-title="Engage">
-    <div class="sheet colophon" data-sc-in data-sc-stagger="80">
-      <p class="say">Bring us the functional area you are least sure about. We will tell you what we find, and what it would take to hold it.</p>
-      <p class="body">A working session is one conversation about one area with a senior consultant who has run it before. There is no deck. Write to <a href="mailto:hello@atlasaiconsultingllc.com">hello@atlasaiconsultingllc.com</a> and say which area it is.</p>
-      <div class="survey-stamp" id="surveyStamp" aria-hidden="true">Surveyed · complete · 2026 · sheet 1 of 1 · Atlas AI Consulting</div>
-      <div class="imprint">
-        <span><svg class="mark mark--lg" viewBox="0 0 124 56" role="img" aria-label="Atlas AI Consulting">
-          <g class="mark-solid">
-            <path d="M4 17 25 7l21 10-21 10z"/><path d="M4 24 25 34l21-10v5L25 39 4 29z"/>
-            <path d="M4 33 25 43l21-10v5L25 48 4 38z"/>
-          </g>
-          <g class="mark-flow" fill="none" stroke-linecap="round">
-            <path d="M48 32c9 0 11-8 20-10s10 3 16 1"/>
-            <path d="M48 38c10 0 12-7 21-9s10 4 15 2"/>
-          </g>
-          <circle class="mark-node" cx="70" cy="29" r="4.6"/>
-          <g class="mark-solid">
-            <path d="M100 3 121 13l-21 10-21-10z"/><path d="M79 16 100 26v22L79 38z"/>
-            <path d="M121 16 100 26v22l21-10z" opacity=".82"/>
-          </g>
-        </svg><br><b class="nm">Atlas AI Consulting</b><br>Workday consulting practice<br><span class="powered">Powered by Alpaca Tools&trade;</span></span>
-        <span><a href="mailto:hello@atlasaiconsultingllc.com">hello@atlasaiconsultingllc.com</a></span>
-        <span>Workday is a trademark of Workday, Inc. We are not affiliated with, sponsored by, or endorsed by Workday.</span>
+    <!-- Sheet 2: Application management, not a help desk -->
+    <section class="atlas-sheet" id="ams" data-sheet-num="2" aria-labelledby="ams-h">
+      <div class="atlas-container">
+        <p class="atlas-mono-label atlas-eyebrow">Sheet 2 of 5 · Application management</p>
+        <h2 class="atlas-h2" id="ams-h">Application management, not a help desk.</h2>
+        <div class="atlas-cards-3">
+          <article class="atlas-paper-card">
+            <h3>The map grows with every ticket</h3>
+            <p>With connected access we read configuration directly; with UI-only access our consultants record what they find as they work. Every link is marked verified or inferred.</p>
+          </article>
+          <article class="atlas-paper-card">
+            <h3>Every change is rehearsed</h3>
+            <p>Fixes are built and tested in Sandbox. You see the evidence and approve before anything moves to Production.</p>
+          </article>
+          <article class="atlas-paper-card">
+            <h3>Releases, handled</h3>
+            <p>Twice a year we read Workday's release against your configuration and tell you exactly what it touches.</p>
+          </article>
+        </div>
       </div>
+    </section>
+
+    <!-- Sheet 3: How a ticket moves (dark band) -->
+    <section class="atlas-sheet atlas-sheet--dark" id="stages" data-sheet-num="3" data-surface="glass" aria-labelledby="stages-h">
+      <div class="atlas-container">
+        <p class="atlas-mono-label atlas-eyebrow">Sheet 3 of 5 · How a ticket moves</p>
+        <h2 class="atlas-h2" id="stages-h">Five stages. The same five you will see in the portal.</h2>
+        <div class="atlas-stages-grid">
+          <article class="atlas-stage-card">
+            <span class="atlas-stage-num">I · Stage 1</span>
+            <div data-stage-card="1"></div>
+            <h3>Received</h3>
+            <p>You describe it in plain words. Alpaca drafts the area and severity; a consultant confirms.</p>
+          </article>
+          <article class="atlas-stage-card">
+            <span class="atlas-stage-num">II · Stage 2</span>
+            <div data-stage-card="2"></div>
+            <h3>Understood</h3>
+            <p>We trace it on your estate map and tell you the cause and blast radius before touching anything.</p>
+          </article>
+          <article class="atlas-stage-card">
+            <span class="atlas-stage-num">III · Stage 3</span>
+            <div data-stage-card="3"></div>
+            <h3>Being fixed</h3>
+            <p>Built and tested in Sandbox, with the evidence attached to your ticket.</p>
+          </article>
+          <article class="atlas-stage-card">
+            <span class="atlas-stage-num">IV · Stage 4</span>
+            <div data-stage-card="4"></div>
+            <h3>Needs you</h3>
+            <p>One clear decision: approve the move to Production, or ask for a change.</p>
+          </article>
+          <article class="atlas-stage-card">
+            <span class="atlas-stage-num">V · Stage 5</span>
+            <div data-stage-card="5"></div>
+            <h3>Fixed</h3>
+            <p>Shipped, documented, and added to your map so it never has to be rediscovered.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sheet 4: Ways to work with us -->
+    <section class="atlas-sheet" id="work" data-sheet-num="4" aria-labelledby="work-h">
+      <div class="atlas-container">
+        <p class="atlas-mono-label atlas-eyebrow">Sheet 4 of 5 · Working with us</p>
+        <h2 class="atlas-h2" id="work-h">Hire us directly, or through the partner you already use.</h2>
+        <div class="atlas-cards-3">
+          <article class="atlas-paper-card">
+            <h3>Directly with Atlas</h3>
+            <p>A support agreement between you and us. Scope, response times and pricing are set with you, around the Workday areas you actually run.</p>
+            <div class="atlas-work-cta">
+              <a class="atlas-btn-primary" href="mailto:hello@atlasaiconsultingllc.com?subject=Workday%20AMS%20working%20session">Book a working session</a>
+            </div>
+          </article>
+          <article class="atlas-paper-card atlas-work-card--dark">
+            <h3>Through your staffing partner</h3>
+            <p>Already buying Workday support through a staffing or AMS partner? We can be the consultants behind that contract. Your commercial terms stay with the partner.</p>
+            <p class="atlas-partner-note">[PARTNER NAMES, ONCE AGREED]</p>
+          </article>
+          <article class="atlas-paper-card">
+            <h3>Either way</h3>
+            <ul class="atlas-work-list">
+              <li>The same senior consultants</li>
+              <li>The same client portal and five stages</li>
+              <li>Nothing reaches Production without your sign-off</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sheet 5: Our side of the glass -->
+    <section class="atlas-sheet" id="tooling" data-sheet-num="5" aria-labelledby="tooling-h">
+      <div class="atlas-container atlas-tooling-grid">
+        <div>
+          <p class="atlas-mono-label atlas-eyebrow">Sheet 5 of 5 · Our tooling</p>
+          <h2 class="atlas-h2" id="tooling-h">Your ticket lands on a consultant's desk with your map already open.</h2>
+          <p class="atlas-lede">Our consultants work in Alpaca, the desktop app we built for Workday delivery. The portal you use and the app we use are made of the same glass, so what you see is what we see.</p>
+        </div>
+        <aside class="atlas-desktop-mock" aria-label="Sample Alpaca Desktop ticket view">
+          <div class="atlas-mock-bar">
+            <span class="atlas-mock-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Alpaca Desktop · Sample ticket · Fictional data</span>
+          </div>
+          <div class="atlas-mock-card">
+            <span class="atlas-mono-label" style="color:#F3A17E">AMS-1042 · Payroll · Sandbox</span>
+            <h3>Sample: US biweekly retro calc excludes new bonus earning</h3>
+            <div id="atlas-mock-stage"></div>
+          </div>
+          <div class="atlas-mock-jimmy">
+            <strong>Jimmy:</strong> Traced dependency from Earning Code to Retro Calculation Rule (verified in Sandbox). Dry-run diff confirms expected gross-to-net delta with zero side effects on other pay groups.
+          </div>
+          <div class="atlas-mock-foot">
+            <span class="atlas-mono-label" style="color:#A6A9B0">Sandbox evidence ready · awaiting consultant review</span>
+            <span class="atlas-mock-btn" aria-hidden="true">Attach evidence to ticket</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="atlas-footer">
+    <div class="atlas-container atlas-footer-inner">
+      <div class="atlas-footer-links">
+        <a class="atlas-portal-bridge" href="https://support.atlasaiconsultingllc.com/?from=atlas">
+          <span class="atlas-live-dot" aria-hidden="true"></span>
+          <span>Support portal</span>
+        </a>
+        <a href="mailto:hello@atlasaiconsultingllc.com">hello@atlasaiconsultingllc.com</a>
+      </div>
+      <span>Powered by Alpaca Tools™ · Not affiliated with Workday, Inc.</span>
     </div>
-  </section>
+  </footer>
 
-</main>
-
-<script src="sheet.js"></script>
-<script src="scrollcraft.js"></script>
-<script src="site.js"></script>
-<script>ScrollCraft.mount(document.body);</script>
+  <script src="atlas-shared.js" defer></script>
+  <script src="main.js" defer></script>
 </body>
 </html>
